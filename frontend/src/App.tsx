@@ -1,23 +1,53 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, ShoppingBag, PlugZap, SlidersHorizontal, Menu, X, ArrowRight, Truck, ShieldCheck, Headphones } from 'lucide-react';
 
 type Product = {
-  id: string; name: string; category: string; price: number; description: string;
-  image: string; badge?: string;
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  description: string;
+  imageUrl: string;
+  sellingPriceCents: number;
+  currency: 'ZAR';
+  active: boolean;
 };
 
-const products: Product[] = [
-  { id: 'GP-001', name: 'Wireless Noise-Cancelling Headphones', category: 'Audio', price: 1299, description: 'Comfortable everyday audio with a clean, modern design.', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80', badge: 'Popular' },
-  { id: 'GP-002', name: 'Smart Watch', category: 'Wearables', price: 899, description: 'A versatile companion for everyday activity and notifications.', image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=900&q=80' },
-  { id: 'GP-003', name: 'Portable Bluetooth Speaker', category: 'Audio', price: 749, description: 'Portable sound for your desk, home or weekend plans.', image: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=900&q=80', badge: 'New' },
-  { id: 'GP-004', name: 'Compact Wireless Keyboard', category: 'Accessories', price: 599, description: 'A compact setup upgrade for work and everyday browsing.', image: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=80' },
-  { id: 'GP-005', name: 'USB-C Multiport Hub', category: 'Accessories', price: 499, description: 'Add useful connectivity to a compatible laptop or tablet.', image: 'https://images.unsplash.com/photo-1625842268584-8f3296236761?auto=format&fit=crop&w=900&q=80' },
-  { id: 'GP-006', name: 'Smart Home Camera', category: 'Smart Home', price: 1099, description: 'A connected home accessory for compatible smart-home setups.', image: 'https://images.unsplash.com/photo-1558002038-1055907df827?auto=format&fit=crop&w=900&q=80' }
-];
 
 const money = (value: number) => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR', maximumFractionDigits: 2 }).format(value);
 
 export default function App() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        const response = await fetch(
+          'http://localhost:4000/api/products'
+        );
+
+        if (!response.ok) {
+          throw new Error('Unable to load products.');
+        }
+
+        const data: Product[] = await response.json();
+        setProducts(data);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Something went wrong.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProducts();
+  }, []);
+  
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [cart, setCart] = useState<string[]>([]);
@@ -69,10 +99,60 @@ export default function App() {
       <section className="shop-section" id="shop">
         <div className="section-heading"><div><span className="eyebrow">THE GADGET PLUG EDIT</span><h2>Explore our products</h2><p>Useful tech for work, home and everywhere in between.</p></div><span className="product-count">{filtered.length} products</span></div>
         <div className="filters" id="categories"><span><SlidersHorizontal size={16}/> Browse by category</span>{categories.map(c => <button key={c} onClick={() => setCategory(c)} className={category === c ? 'filter active' : 'filter'}>{c}</button>)}</div>
-        <div className="product-grid">{filtered.map(product => <article className="product-card" key={product.id}>
-          <div className="product-image">{product.badge && <span className="product-badge">{product.badge}</span>}<img src={product.image} alt={product.name} loading="lazy" onError={e => { e.currentTarget.style.opacity = '0'; }}/></div>
-          <div className="product-info"><span className="product-category">{product.category}</span><h3>{product.name}</h3><p>{product.description}</p><div className="product-bottom"><strong>{money(product.price)}</strong><button onClick={() => addToCart(product.id)} aria-label={`Add ${product.name} to cart`}><ShoppingBag size={17}/> Add</button></div></div>
-        </article>)}</div>
+        <div className="product-grid">
+
+  {loading && <p>Loading products...</p>}
+
+  {error && <p>{error}</p>}
+
+  {!loading && !error && filtered.length === 0 && (
+    <p>No products found.</p>
+  )}
+
+  {!loading && !error && filtered.map(product => (
+    <article className="product-card" key={product.id}>
+
+      <div className="product-image">
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            loading="lazy"
+          />
+        ) : (
+          <div className="image-placeholder">
+            Gadget Plug
+          </div>
+        )}
+      </div>
+
+      <div className="product-info">
+
+        <span className="product-category">
+          {product.category}
+        </span>
+
+        <h3>{product.name}</h3>
+
+        <p>{product.description}</p>
+
+        <div className="product-bottom">
+
+          <strong>
+            {money(product.sellingPriceCents / 100)}
+          </strong>
+
+          <button onClick={() => addToCart(product.id)}>
+            <ShoppingBag size={17} />
+            Add
+          </button>
+
+        </div>
+      </div>
+    </article>
+  ))}
+
+</div>
         <p className="demo-note">Preview catalogue: these are illustrative sample listings, not verified supplier products or live stock/prices.</p>
       </section>
 
